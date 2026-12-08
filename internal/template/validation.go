@@ -5,10 +5,13 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 )
 
-// mustBeOneOf validates that value matches one of the allowed string values.
+// mustBeOneOf trims the value and validates that it matches one of the allowed string values.
 func mustBeOneOf(allowed []any, value string) (string, error) {
+	value = strings.TrimSpace(value)
+
 	strAllowed := make([]string, len(allowed))
 
 	for i, candidate := range allowed {
@@ -30,13 +33,15 @@ func mustBeOneOf(allowed []any, value string) (string, error) {
 	)
 }
 
-// mustBeInt validates that value is a base-10 integer string.
+// mustBeInt trims the value and validates that it is a base-10 integer string.
 func mustBeInt(value string) (string, error) {
 	return mustBeIntInRange(math.MinInt, math.MaxInt, value)
 }
 
-// mustBeIntInRange validates that value is a base-10 integer string within min..max (inclusive).
+// mustBeIntInRange trims the value and validates that it is a base-10 integer string within min..max (inclusive).
 func mustBeIntInRange(min, max int, value string) (string, error) {
+	value = strings.TrimSpace(value)
+
 	if min > max {
 		return "", fmt.Errorf("invalid allowed range %d..%d", min, max)
 	}

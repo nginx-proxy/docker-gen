@@ -21,6 +21,12 @@ func TestMustBeOneOf(t *testing.T) {
 			wantValue:     "a",
 		},
 		{
+			name:          "valid input value with surrounding whitespace",
+			allowedValues: []any{"a", "b", "c"},
+			input:         " a ",
+			wantValue:     "a",
+		},
+		{
 			name:          "invalid input value",
 			allowedValues: []any{"a", "b", "c"},
 			input:         "d",
@@ -85,6 +91,11 @@ func TestMustBeInt(t *testing.T) {
 			name:      "valid negative value",
 			input:     "-42",
 			wantValue: "-42",
+		},
+		{
+			name:      "valid value with surrounding whitespace",
+			input:     " 161 ",
+			wantValue: "161",
 		},
 		{
 			name:       "empty value is rejected",

@@ -101,15 +101,32 @@ func loadConfig(file string) error {
 	return nil
 }
 
+func setContainerFiltersFromEnv(filters mapstringslice, value string) {
+	if len(filters) != 0 {
+		return
+	}
+	for filter := range strings.SplitSeq(value, ",") {
+		if trimmedFilter := strings.TrimSpace(filter); trimmedFilter != "" {
+			filters.Set(trimmedFilter)
+		}
+	}
+}
+
 func applyCLIFilters(cfg *config.Config) {
 	if cfg.ContainerFilter == nil {
 		cfg.ContainerFilter = make(map[string][]string)
 	}
+
 	for k, vals := range containerFilter {
 		if len(cfg.ContainerFilter[k]) == 0 {
 			cfg.ContainerFilter[k] = slices.Clone(vals)
 		}
 	}
+
+	cfg.IncludeStopped = cfg.IncludeStopped || includeStopped
+	cfg.OnlyExposed = cfg.OnlyExposed || onlyExposed
+	cfg.OnlyPublished = cfg.OnlyPublished || onlyPublished
+
 	if len(cfg.NotifyContainersFilter) == 0 && len(notifyContainerFilter) > 0 {
 		cfg.NotifyContainersFilter = make(map[string][]string, len(notifyContainerFilter))
 		for k, vals := range notifyContainerFilter {
@@ -117,26 +134,8 @@ func applyCLIFilters(cfg *config.Config) {
 		}
 		cfg.NotifyContainersSignal = notifyContainerSignal
 	}
-	if len(cfg.ContainerFilter["status"]) == 0 {
-		if includeStopped {
-			cfg.ContainerFilter["status"] = []string{
-				"created",
-				"restarting",
-				"running",
-				"removing",
-				"paused",
-				"exited",
-				"dead",
-			}
-		} else {
-			cfg.ContainerFilter["status"] = []string{"running"}
-		}
-	}
-	if onlyPublished && len(cfg.ContainerFilter["publish"]) == 0 {
-		cfg.ContainerFilter["publish"] = []string{"1-65535"}
-	} else if onlyExposed && len(cfg.ContainerFilter["expose"]) == 0 {
-		cfg.ContainerFilter["expose"] = []string{"1-65535"}
-	}
+
+	cfg.SetContainerFilterDefaults()
 }
 
 func initFlags() {
@@ -155,9 +154,9 @@ func initFlags() {
 
 	// Containers filtering options
 	flag.BoolVar(&onlyExposed, "only-exposed", false,
-		"only include containers with exposed ports. Bypassed when providing a container exposed filter (-container-filter exposed=foo).")
+		"only include containers with exposed ports. Bypassed when providing a container exposed filter (-container-filter expose=foo).")
 	flag.BoolVar(&onlyPublished, "only-published", false,
-		"only include containers with published ports (implies -only-exposed). Bypassed when providing a container published filter (-container-filter published=foo).")
+		"only include containers with published ports (implies -only-exposed). Bypassed when providing a container published filter (-container-filter publish=foo).")
 	flag.BoolVar(&includeStopped, "include-stopped", false,
 		"include stopped containers. Bypassed when providing a container status filter (-container-filter status=foo).")
 	flag.Var(&containerFilter, "container-filter",
@@ -192,12 +191,8 @@ func initFlags() {
 	flag.Parse()
 
 	// set containerFilter with DOCKER_CONTAINER_FILTERS if it's set and no -container-filter option was provided
-	if filtersEnvVar, found := os.LookupEnv("DOCKER_CONTAINER_FILTERS"); found && len(containerFilter) == 0 {
-		for filter := range strings.SplitSeq(filtersEnvVar, ",") {
-			if trimmedFilter := strings.TrimSpace(filter); trimmedFilter != "" {
-				containerFilter.Set(trimmedFilter)
-			}
-		}
+	if filtersEnvVar, found := os.LookupEnv("DOCKER_CONTAINER_FILTERS"); found {
+		setContainerFiltersFromEnv(containerFilter, filtersEnvVar)
 	}
 }
 
@@ -245,6 +240,9 @@ func main() {
 			NotifyOutput:     notifyOutput,
 			NotifyContainers: make(map[string]int),
 			ContainerFilter:  make(map[string][]string),
+			IncludeStopped:   includeStopped,
+			OnlyExposed:      onlyExposed,
+			OnlyPublished:    onlyPublished,
 			Interval:         interval,
 			KeepBlankLines:   keepBlankLines,
 		}

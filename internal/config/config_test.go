@@ -3,6 +3,7 @@ package config
 import (
 	"testing"
 
+	"github.com/BurntSushi/toml"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -58,4 +59,85 @@ func TestWaitUnmarshalText(t *testing.T) {
 	err := wait.UnmarshalText(intervalBytes)
 	assert.NoError(t, err)
 	assert.Equal(t, expectedWait, wait)
+}
+
+func TestSetContainerFilterDefaults(t *testing.T) {
+	tests := []struct {
+		name     string
+		config   Config
+		expected map[string][]string
+	}{
+		{
+			name:     "default status",
+			expected: map[string][]string{"status": {"running"}},
+		},
+		{
+			name:     "include stopped",
+			config:   Config{IncludeStopped: true},
+			expected: map[string][]string{"status": {"created", "restarting", "running", "removing", "paused", "exited", "dead"}},
+		},
+		{
+			name:     "explicit filter takes precedence",
+			config:   Config{OnlyExposed: true, ContainerFilter: map[string][]string{"status": {"exited"}, "expose": {"80"}}},
+			expected: map[string][]string{"status": {"exited"}, "expose": {"80"}},
+		},
+		{
+			name:     "only published",
+			config:   Config{OnlyPublished: true},
+			expected: map[string][]string{"status": {"running"}, "publish": {"1-65535"}},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			test.config.SetContainerFilterDefaults()
+			assert.Equal(t, test.expected, test.config.ContainerFilter)
+		})
+	}
+}
+
+func TestConfigFilterDefaultsFromTOML(t *testing.T) {
+	var configFile ConfigFile
+
+	_, err := toml.Decode(`
+[[config]]
+template = "exposed.tmpl"
+onlyexposed = true
+
+[[config]]
+template = "published.tmpl"
+onlypublished = true
+includestopped = true
+
+[[config]]
+template = "filtered.tmpl"
+onlyexposed = true
+
+[config.ContainerFilter]
+status = ["running", "paused"]
+label = ["foo"]
+`, &configFile)
+
+	assert.NoError(t, err)
+	assert.Len(t, configFile.Config, 3)
+
+	for i := range configFile.Config {
+		configFile.Config[i].SetContainerFilterDefaults()
+	}
+
+	assert.Equal(t, map[string][]string{
+		"status": {"running"},
+		"expose": {"1-65535"},
+	}, configFile.Config[0].ContainerFilter)
+
+	assert.Equal(t, map[string][]string{
+		"status":  {"created", "restarting", "running", "removing", "paused", "exited", "dead"},
+		"publish": {"1-65535"},
+	}, configFile.Config[1].ContainerFilter)
+
+	assert.Equal(t, map[string][]string{
+		"status": {"running", "paused"},
+		"label":  {"foo"},
+		"expose": {"1-65535"},
+	}, configFile.Config[2].ContainerFilter)
 }

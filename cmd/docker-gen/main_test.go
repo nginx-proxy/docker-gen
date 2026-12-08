@@ -93,3 +93,51 @@ label = ["mylabel"]
 	assert.Equal(t, []string{"mylabel"}, configs.Config[0].ContainerFilter["label"])
 	assert.Len(t, configs.Config[0].ContainerFilter["status"], 7)
 }
+
+func TestFilterPrecedenceAcrossTOMLCLIAndEnvironment(t *testing.T) {
+	t.Run("CLI filters override environment and TOML wins per key", func(t *testing.T) {
+		resetGlobals(t)
+		containerFilter = mapstringslice{
+			"label": {"from-cli"},
+			"name":  {"cli-name"},
+		}
+		setContainerFiltersFromEnv(containerFilter, "label=from-env,env-only=value")
+		onlyPublished = true
+
+		cfg := config.Config{
+			ContainerFilter: map[string][]string{
+				"label":  {"from-toml"},
+				"status": {"exited"},
+			},
+			OnlyExposed: true,
+		}
+		applyCLIFilters(&cfg)
+
+		assert.Equal(t, map[string][]string{
+			"label":   {"from-toml"},
+			"name":    {"cli-name"},
+			"status":  {"exited"},
+			"publish": {"1-65535"},
+		}, cfg.ContainerFilter)
+		assert.True(t, cfg.OnlyExposed)
+		assert.True(t, cfg.OnlyPublished)
+	})
+
+	t.Run("environment applies only without CLI filters", func(t *testing.T) {
+		resetGlobals(t)
+		setContainerFiltersFromEnv(containerFilter, " label=from-env , env-only=value ")
+
+		cfg := config.Config{
+			ContainerFilter: map[string][]string{
+				"label": {"from-toml"},
+			},
+		}
+		applyCLIFilters(&cfg)
+
+		assert.Equal(t, map[string][]string{
+			"label":    {"from-toml"},
+			"env-only": {"value"},
+			"status":   {"running"},
+		}, cfg.ContainerFilter)
+	})
+}

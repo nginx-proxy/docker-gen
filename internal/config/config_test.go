@@ -77,9 +77,19 @@ func TestSetContainerFilterDefaults(t *testing.T) {
 			expected: map[string][]string{"status": {"created", "restarting", "running", "removing", "paused", "exited", "dead"}},
 		},
 		{
-			name:     "explicit filter takes precedence",
-			config:   Config{OnlyExposed: true, ContainerFilter: map[string][]string{"status": {"exited"}, "expose": {"80"}}},
-			expected: map[string][]string{"status": {"exited"}, "expose": {"80"}},
+			name:     "explicit status filter takes precedence over include stopped",
+			config:   Config{IncludeStopped: true, ContainerFilter: map[string][]string{"status": {"exited"}}},
+			expected: map[string][]string{"status": {"exited"}},
+		},
+		{
+			name:     "explicit publish filter takes precedence over only published",
+			config:   Config{OnlyPublished: true, ContainerFilter: map[string][]string{"publish": {"8080"}}},
+			expected: map[string][]string{"status": {"running"}, "publish": {"8080"}},
+		},
+		{
+			name:     "explicit expose filter takes precedence over only exposed",
+			config:   Config{OnlyExposed: true, ContainerFilter: map[string][]string{"expose": {"80"}}},
+			expected: map[string][]string{"status": {"running"}, "expose": {"80"}},
 		},
 		{
 			name:     "only published",

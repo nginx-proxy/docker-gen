@@ -35,6 +35,7 @@ dest = "/etc/nginx/conf.d/a.conf"
 [[config]]
 template = "/etc/docker-gen/templates/b.tmpl"
 dest = "/etc/nginx/conf.d/b.conf"
+notifycontainerssignal = -1
 [config.ContainerFilter]
 label = ["custom=1"]
 status = ["running", "exited"]
@@ -62,7 +63,8 @@ status = ["running", "exited"]
 	assert.Equal(t, map[string][]string{
 		"name": {"nginx-proxy"},
 	}, configs.Config[0].NotifyContainersFilter)
-	assert.Equal(t, 1, configs.Config[0].NotifyContainersSignal)
+	require.NotNil(t, configs.Config[0].NotifyContainersSignal)
+	assert.Equal(t, 1, *configs.Config[0].NotifyContainersSignal)
 
 	// Entry with explicit ContainerFilter preserves its keys while receiving unset flags.
 	assert.Equal(t, map[string][]string{
@@ -70,6 +72,11 @@ status = ["running", "exited"]
 		"status": {"running", "exited"},
 		"expose": {"1-65535"},
 	}, configs.Config[1].ContainerFilter)
+	assert.Equal(t, map[string][]string{
+		"name": {"nginx-proxy"},
+	}, configs.Config[1].NotifyContainersFilter)
+	require.NotNil(t, configs.Config[1].NotifyContainersSignal)
+	assert.Equal(t, -1, *configs.Config[1].NotifyContainersSignal)
 }
 
 func TestLoadConfigLowercaseContainerFilter(t *testing.T) {

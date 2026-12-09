@@ -15,7 +15,7 @@ type Config struct {
 	NotifyOutput           bool
 	NotifyContainers       map[string]int
 	NotifyContainersFilter map[string][]string
-	NotifyContainersSignal int
+	NotifyContainersSignal *int
 	ContainerFilter        map[string][]string
 	IncludeStopped         bool
 	OnlyExposed            bool

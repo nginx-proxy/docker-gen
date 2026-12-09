@@ -132,7 +132,10 @@ func applyCLIFilters(cfg *config.Config) {
 		for k, vals := range notifyContainerFilter {
 			cfg.NotifyContainersFilter[k] = slices.Clone(vals)
 		}
-		cfg.NotifyContainersSignal = notifyContainerSignal
+		if cfg.NotifyContainersSignal == nil {
+			signal := notifyContainerSignal
+			cfg.NotifyContainersSignal = &signal
+		}
 	}
 
 	cfg.SetContainerFilterDefaults()

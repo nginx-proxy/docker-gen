@@ -184,6 +184,8 @@ If no `<dest>` file is specified, the output is sent to stdout. Mainly useful fo
 
 Using the -config flag from above you can tell docker-gen to use the specified config file instead of command-line options. Multiple templates can be defined and they will be executed in the order that they appear in the config file.
 
+When `-config` is used, `-container-filter`, `-include-stopped`, `-only-exposed`, `-only-published`, and `-notify-filter` also apply to each config entry. Container-filter keys defined in the config file take precedence over matching CLI or environment keys; unspecified keys are inherited.
+
 An example configuration file, **docker-gen.cfg** can be found in the examples folder.
 
 #### Configuration File Syntax

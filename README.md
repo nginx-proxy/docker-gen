@@ -583,9 +583,9 @@ make
 <p align="center">
 	<a href="https://zerossl.com">
 		<picture>
-			<source media="(prefers-color-scheme: dark)" srcset="https://zerossl.com/assets/images/zerossl_logo_white.svg">
-			<source media="(prefers-color-scheme: light)" srcset="https://zerossl.com/assets/images/zerossl_logo.svg">
-			<img src="https://zerossl.com/assets/images/zerossl_logo.svg" alt="ZeroSSL" width="256">
+			<source media="(prefers-color-scheme: dark)" srcset="https://github.com/nginx-proxy/docker-gen/blob/main/docs/img/zerossl_logo_white.svg">
+			<source media="(prefers-color-scheme: light)" srcset="https://github.com/nginx-proxy/docker-gen/blob/main/docs/img/zerossl_logo.svg">
+			<img src="https://github.com/nginx-proxy/docker-gen/blob/main/docs/img/zerossl_logo.svg" alt="ZeroSSL" width="256">
 		</picture>
 	</a>
 </p>

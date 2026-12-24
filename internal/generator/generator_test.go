@@ -527,3 +527,65 @@ func TestGenerateConfigSerializesEquivalentDestinations(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateFromEventsShortActorID(t *testing.T) {
+	// The actor ID of a volume event is the name of the volume, which can be shorter than a container ID.
+	orig := log.Writer()
+	log.SetOutput(io.Discard)
+	t.Cleanup(func() { log.SetOutput(orig) })
+
+	server, err := dockertest.NewServer("127.0.0.1:0", nil, nil)
+	if err != nil {
+		t.Fatalf("failed to create test server: %s", err)
+	}
+	t.Cleanup(server.Stop)
+	server.CustomHandler("/version", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"Version":"19.03.12","Os":"Linux","GoVersion":"go1.13.14","Arch":"amd64","ApiVersion":"1.40"}`))
+	}))
+	server.CustomHandler("/networks", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("[]"))
+	}))
+	var listed atomic.Int32
+	server.CustomHandler("/containers/json", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		listed.Add(1)
+		w.Write([]byte("[]"))
+	}))
+	done := make(chan struct{})
+	server.CustomHandler("/events", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"Type":"volume","Action":"create","Actor":{"ID":"data"},"time":1374067924}`))
+		w.(http.Flusher).Flush()
+		// Keep the connection open until the event has been handled.
+		<-done
+	}))
+
+	serverURL := fmt.Sprintf("tcp://%s", strings.TrimRight(strings.TrimPrefix(server.URL(), "http://"), "/"))
+	client, err := dockerclient.NewDockerClient(serverURL, false, "", "", "")
+	if err != nil {
+		t.Fatalf("failed to create client: %s", err)
+	}
+	client.SkipServerVersionCheck = true
+
+	apiVersion, err := client.Version()
+	if err != nil {
+		t.Fatalf("failed to retrieve version: %s", err)
+	}
+	context.SetDockerEnv(apiVersion)
+
+	dir := t.TempDir()
+	tmpl := filepath.Join(dir, "template")
+	if err := os.WriteFile(tmpl, []byte("{{ len . }}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	g := &generator{
+		Client:   client,
+		Endpoint: serverURL,
+		Configs:  config.ConfigFile{Config: []config.Config{{Template: tmpl, Dest: filepath.Join(dir, "dest"), Watch: true}}},
+	}
+	g.generateFromEvents()
+
+	// Once when the event listener is registered and once for the event.
+	assert.Eventually(t, func() bool { return listed.Load() == 2 }, 5*time.Second, 10*time.Millisecond)
+	close(done)
+	g.wg.Wait()
+}

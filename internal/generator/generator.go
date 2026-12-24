@@ -328,7 +328,7 @@ func (g *generator) generateFromEvents() {
 						break
 					}
 
-					log.Printf("Received event %s for %s %s", event.Action, event.Type, event.Actor.ID[:12])
+					log.Printf("Received event %s for %s %.12s", event.Action, event.Type, event.Actor.ID)
 					// fanout event to all watchers
 					for _, watcher := range watchers {
 						watcher <- event

@@ -8,7 +8,7 @@ import (
 )
 
 // Generalized groupBy function
-func generalizedGroupBy(funcName string, entries any, getValue func(any) (any, error), addEntry func(map[string][]any, any, any)) (map[string][]any, error) {
+func generalizedGroupBy(funcName string, entries any, getValue func(any) (any, error), addEntry func(map[string][]any, any, any) error) (map[string][]any, error) {
 	entriesVal, err := getArrayValues(funcName, entries)
 
 	if err != nil {
@@ -23,32 +23,51 @@ func generalizedGroupBy(funcName string, entries any, getValue func(any) (any, e
 			return nil, err
 		}
 		if value != nil {
-			addEntry(groups, value, v)
+			if err := addEntry(groups, value, v); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return groups, nil
 }
 
-func generalizedGroupByKey(funcName string, entries any, key string, addEntry func(map[string][]any, any, any)) (map[string][]any, error) {
+func generalizedGroupByKey(funcName string, entries any, key string, addEntry func(map[string][]any, any, any) error) (map[string][]any, error) {
 	getKey := func(v any) (any, error) {
 		return deepGet(v, key), nil
 	}
 	return generalizedGroupBy(funcName, entries, getKey, addEntry)
 }
 
+func groupKey(funcName, key string, value any) (string, error) {
+	str, ok := value.(string)
+	if !ok {
+		return "", fmt.Errorf("%s: value at key %q is %T, expected string", funcName, key, value)
+	}
+	return str, nil
+}
+
 func groupByMulti(entries any, key, sep string) (map[string][]any, error) {
-	return generalizedGroupByKey("groupByMulti", entries, key, func(groups map[string][]any, value any, v any) {
-		items := strings.SplitSeq(value.(string), sep)
-		for item := range items {
+	return generalizedGroupByKey("groupByMulti", entries, key, func(groups map[string][]any, value any, v any) error {
+		str, err := groupKey("groupByMulti", key, value)
+		if err != nil {
+			return err
+		}
+		for item := range strings.SplitSeq(str, sep) {
 			groups[item] = append(groups[item], v)
 		}
+		return nil
 	})
 }
 
 // groupBy groups a generic array or slice by the path property key
 func groupBy(entries any, key string) (map[string][]any, error) {
-	return generalizedGroupByKey("groupBy", entries, key, func(groups map[string][]any, value any, v any) {
-		groups[value.(string)] = append(groups[value.(string)], v)
+	return generalizedGroupByKey("groupBy", entries, key, func(groups map[string][]any, value any, v any) error {
+		str, err := groupKey("groupBy", key, value)
+		if err != nil {
+			return err
+		}
+		groups[str] = append(groups[str], v)
+		return nil
 	})
 }
 
@@ -61,15 +80,25 @@ func groupByWithDefault(entries any, key string, defaultValue string) (map[strin
 		}
 		return value, nil
 	}
-	return generalizedGroupBy("groupByWithDefault", entries, getValueWithDefault, func(groups map[string][]any, value any, v any) {
-		groups[value.(string)] = append(groups[value.(string)], v)
+	return generalizedGroupBy("groupByWithDefault", entries, getValueWithDefault, func(groups map[string][]any, value any, v any) error {
+		str, err := groupKey("groupByWithDefault", key, value)
+		if err != nil {
+			return err
+		}
+		groups[str] = append(groups[str], v)
+		return nil
 	})
 }
 
 // groupByKeys is the same as groupBy but only returns a list of keys
 func groupByKeys(entries any, key string) ([]string, error) {
-	keys, err := generalizedGroupByKey("groupByKeys", entries, key, func(groups map[string][]any, value any, v any) {
-		groups[value.(string)] = append(groups[value.(string)], v)
+	keys, err := generalizedGroupByKey("groupByKeys", entries, key, func(groups map[string][]any, value any, v any) error {
+		str, err := groupKey("groupByKeys", key, value)
+		if err != nil {
+			return err
+		}
+		groups[str] = append(groups[str], v)
+		return nil
 	})
 
 	if err != nil {
@@ -94,8 +123,13 @@ func groupByLabel(entries any, label string) (map[string][]any, error) {
 		}
 		return nil, fmt.Errorf("must pass an array or slice of *RuntimeContainer to 'groupByLabel'; received %v", v)
 	}
-	return generalizedGroupBy("groupByLabel", entries, getLabel, func(groups map[string][]any, value any, v any) {
-		groups[value.(string)] = append(groups[value.(string)], v)
+	return generalizedGroupBy("groupByLabel", entries, getLabel, func(groups map[string][]any, value any, v any) error {
+		str, err := groupKey("groupByLabel", label, value)
+		if err != nil {
+			return err
+		}
+		groups[str] = append(groups[str], v)
+		return nil
 	})
 }
 
@@ -110,7 +144,12 @@ func groupByLabelWithDefault(entries any, label string, defaultValue string) (ma
 		}
 		return nil, fmt.Errorf("must pass an array or slice of *RuntimeContainer to 'groupByLabel'; received %v", v)
 	}
-	return generalizedGroupBy("groupByLabelWithDefault", entries, getLabel, func(groups map[string][]any, value any, v any) {
-		groups[value.(string)] = append(groups[value.(string)], v)
+	return generalizedGroupBy("groupByLabelWithDefault", entries, getLabel, func(groups map[string][]any, value any, v any) error {
+		str, err := groupKey("groupByLabelWithDefault", label, value)
+		if err != nil {
+			return err
+		}
+		groups[str] = append(groups[str], v)
+		return nil
 	})
 }

@@ -199,3 +199,18 @@ func TestGroupByMulti(t *testing.T) {
 		t.Fatalf("expected 2 got %s", groups["demo3.localhost"][0].(*context.RuntimeContainer).ID)
 	}
 }
+
+func TestGroupByNonStringValue(t *testing.T) {
+	if _, err := groupBy(groupByContainers, "Env"); err == nil {
+		t.Error("groupBy on a non-string value: expected error, got nil")
+	}
+	if _, err := groupByMulti(groupByContainers, "Env", ","); err == nil {
+		t.Error("groupByMulti on a non-string value: expected error, got nil")
+	}
+	if _, err := groupByKeys(groupByContainers, "Env"); err == nil {
+		t.Error("groupByKeys on a non-string value: expected error, got nil")
+	}
+	if _, err := groupByWithDefault(groupByContainers, "Env", "default.localhost"); err == nil {
+		t.Error("groupByWithDefault on a non-string value: expected error, got nil")
+	}
+}

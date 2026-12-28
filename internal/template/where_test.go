@@ -372,3 +372,29 @@ func TestWhereLabelValueMatches(t *testing.T) {
 
 	tests.run(t)
 }
+
+func TestWhereAnyAllNonStringValue(t *testing.T) {
+	containers := []*context.RuntimeContainer{
+		{Env: map[string]string{"VIRTUAL_HOST": "demo.localhost"}, ID: "1"},
+	}
+	if _, err := whereAny(containers, "Env", ",", []string{"demo.localhost"}); err == nil {
+		t.Error("whereAny on a non-string value: expected error, got nil")
+	}
+	if _, err := whereAll(containers, "Env", ",", []string{"demo.localhost"}); err == nil {
+		t.Error("whereAll on a non-string value: expected error, got nil")
+	}
+}
+
+func TestWhereAllDuplicateValues(t *testing.T) {
+	containers := []*context.RuntimeContainer{
+		{Env: map[string]string{"VIRTUAL_HOST": "a,b"}, ID: "1"},
+		{Env: map[string]string{"VIRTUAL_HOST": "c"}, ID: "2"},
+	}
+	got, err := whereAll(containers, "Env.VIRTUAL_HOST", ",", []string{"a", "a"})
+	if err != nil {
+		t.Fatalf("whereAll: %v", err)
+	}
+	if len(got.([]any)) != 1 {
+		t.Errorf("whereAll with duplicate values: got %v, want 1 container", got)
+	}
+}

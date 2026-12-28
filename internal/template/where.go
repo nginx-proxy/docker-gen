@@ -1,6 +1,7 @@
 package template
 
 import (
+	"fmt"
 	"reflect"
 	"regexp"
 	"strings"
@@ -9,7 +10,7 @@ import (
 )
 
 // Generalized where function
-func generalizedWhere(funcName string, entries any, key string, test func(any) bool) (any, error) {
+func generalizedWhere(funcName string, entries any, key string, test func(any) (bool, error)) (any, error) {
 	entriesVal, err := getArrayValues(funcName, entries)
 
 	if err != nil {
@@ -21,7 +22,11 @@ func generalizedWhere(funcName string, entries any, key string, test func(any) b
 		v := entriesVal.Index(i).Interface()
 
 		value := deepGet(v, key)
-		if test(value) {
+		ok, err := test(value)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			selection = append(selection, v)
 		}
 	}
@@ -31,54 +36,63 @@ func generalizedWhere(funcName string, entries any, key string, test func(any) b
 
 // selects entries based on key
 func where(entries any, key string, cmp any) (any, error) {
-	return generalizedWhere("where", entries, key, func(value any) bool {
-		return reflect.DeepEqual(value, cmp)
+	return generalizedWhere("where", entries, key, func(value any) (bool, error) {
+		return reflect.DeepEqual(value, cmp), nil
 	})
 }
 
 // select entries where a key is not equal to a value
 func whereNot(entries any, key string, cmp any) (any, error) {
-	return generalizedWhere("whereNot", entries, key, func(value any) bool {
-		return !reflect.DeepEqual(value, cmp)
+	return generalizedWhere("whereNot", entries, key, func(value any) (bool, error) {
+		return !reflect.DeepEqual(value, cmp), nil
 	})
 }
 
 // selects entries where a key exists
 func whereExist(entries any, key string) (any, error) {
-	return generalizedWhere("whereExist", entries, key, func(value any) bool {
-		return value != nil
+	return generalizedWhere("whereExist", entries, key, func(value any) (bool, error) {
+		return value != nil, nil
 	})
 }
 
 // selects entries where a key does not exist
 func whereNotExist(entries any, key string) (any, error) {
-	return generalizedWhere("whereNotExist", entries, key, func(value any) bool {
-		return value == nil
+	return generalizedWhere("whereNotExist", entries, key, func(value any) (bool, error) {
+		return value == nil, nil
 	})
 }
 
 // selects entries based on key.  Assumes key is delimited and breaks it apart before comparing
 func whereAny(entries any, key, sep string, cmp []string) (any, error) {
-	return generalizedWhere("whereAny", entries, key, func(value any) bool {
+	return generalizedWhere("whereAny", entries, key, func(value any) (bool, error) {
 		if value == nil {
-			return false
-		} else {
-			items := strings.Split(value.(string), sep)
-			return len(intersect(cmp, items)) > 0
+			return false, nil
 		}
+		str, ok := value.(string)
+		if !ok {
+			return false, fmt.Errorf("whereAny: value at key %q is %T, expected string", key, value)
+		}
+		items := strings.Split(str, sep)
+		return len(intersect(cmp, items)) > 0, nil
 	})
 }
 
 // selects entries based on key.  Assumes key is delimited and breaks it apart before comparing
 func whereAll(entries any, key, sep string, cmp []string) (any, error) {
-	req_count := len(cmp)
-	return generalizedWhere("whereAll", entries, key, func(value any) bool {
+	required := make(map[string]bool, len(cmp))
+	for _, v := range cmp {
+		required[v] = true
+	}
+	return generalizedWhere("whereAll", entries, key, func(value any) (bool, error) {
 		if value == nil {
-			return false
-		} else {
-			items := strings.Split(value.(string), sep)
-			return len(intersect(cmp, items)) == req_count
+			return false, nil
 		}
+		str, ok := value.(string)
+		if !ok {
+			return false, fmt.Errorf("whereAll: value at key %q is %T, expected string", key, value)
+		}
+		items := strings.Split(str, sep)
+		return len(intersect(cmp, items)) == len(required), nil
 	})
 }
 

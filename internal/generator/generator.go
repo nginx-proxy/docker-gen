@@ -422,8 +422,13 @@ func (g *generator) sendSignalToFilteredContainers(config config.Config) {
 		return
 	}
 
+	signal := 0
+	if config.NotifyContainersSignal != nil {
+		signal = *config.NotifyContainersSignal
+	}
+
 	for _, container := range containers {
-		g.sendSignalToContainer(container.ID, config.NotifyContainersSignal)
+		g.sendSignalToContainer(container.ID, signal)
 	}
 }
 
